@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.6.2 – 2026-12-07
+
+Package `@prowl-ai/prowl-skill` 0.6.2 · plugins `prowl` 0.5.1, `prowl-cli` 0.3.0 (unchanged: no plugin file moved).
+
+### Housekeeping
+
+- **The public text no longer names the maintainer's private environment** (FX-73). The contributor notes in
+  `CLAUDE.md` use neutral placeholders instead of private paths and host names. The cleanup merged in #15
+  (`edd1d328`); this release carries it.
+- **A new marker fails CI before it is published.** `scripts/public_surface_check.py` runs in the `validate`
+  workflow: exit 0 clean, 1 a finding, 2 the tree could not be read. A finding prints the file, the line and the
+  marker's kind, never the matched text.
+- No behaviour change: neither plugin's files changed, so their versions stay.
+
 ## v0.6.1 – 2026-10-11
 
 Package `@prowl-ai/prowl-skill` 0.6.1 · plugins `prowl` 0.5.1, `prowl-cli` 0.3.0.
