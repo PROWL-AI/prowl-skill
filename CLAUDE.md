@@ -34,17 +34,15 @@ check gets ignored.
 takes `PROWL_API_KEY` (or `PROWL_MCP_HEADER="Name: value"` when something in front
 holds the key). **The key travels by NAME, never through `cat` on the command line:**
 a value in argv is visible to `ps`, lands in shell history, and the shape below is
-exactly how two of this machine's leaks happened. The observatory's vault holds it as
-`0xDEV/prod/PROWL_API_KEY` (put 2026-09-14 as `prowl/prod`, merged into prowl.chat's registry
-folder 2026-10-11) and hands it to one command, vault only:
+exactly how secrets leak. Keep the key in your secret manager and run the check under it,
+so the manager puts `PROWL_API_KEY` into the child's environment by name:
 
 ```bash
-python "$(project-observatory full-path)/tools/use_secret.py" run --vault-only --env prod 0xDEV PROWL_API_KEY -- npm run check:contract
+<secret-runner> run PROWL_API_KEY -- npm run check:contract
 ```
 
-The previous example here went through the local MCP gateway with a role key read by
-`cat` — the gateway was switched off on 2026-09-14 and the role keys with it, so that
-command would fail even before it leaked (project-observatory DEC-0244, T-22).
+Never read the key with `cat` into a command line or a header argument: the value then
+sits in argv, in `ps` and in shell history.
 
 `check:cli` needs no secret — npm is public. It has a third outcome besides pass and
 fail: **`BLOCKED`**, when the page documents a CLI version npm does not serve. That is a
