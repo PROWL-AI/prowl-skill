@@ -24,6 +24,9 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: ${{ matrix.node }}
+      - name: Public surface (no private-environment markers)
+        run: python3 scripts/public_surface_check.py .
+
       - name: suite
         run: npm test
       - name: every guard, watched failing
