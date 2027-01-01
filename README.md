@@ -97,7 +97,7 @@ codex plugin marketplace add https://github.com/PROWL-AI/prowl-skill
 
 Then ensure `[plugins."prowl@prowl"] enabled = true` in `${CODEX_HOME:-$HOME/.codex}/config.toml` and restart.
 
-**Claude Code** connects straight to `https://prowl.chat/mcp` (`plugins/prowl/.mcp.json`): no proxy, no `npx`, no Node process per session. A small `sh` helper reads the key from `~/.prowl/prowl_mcp_token`, then from `~/.codex/prowl_mcp_token`; with neither file the header takes `PROWL_MCP_TOKEN` from the environment. The files win because Claude Code hides variables with `TOKEN` in the name from a plugin's helper, so the helper cannot see that the variable is set.
+**Claude Code** connects straight to `https://prowl.chat/mcp` (`plugins/prowl/.mcp.json`): no proxy, no `npx`, no Node process per session. A small `sh` helper reads the key from `~/.prowl/prowl_mcp_token`, then from `~/.codex/prowl_mcp_token`; with neither file the header takes `PROWL_MCP_TOKEN` from the environment. The files win because Claude Code hides variables with `TOKEN` in the name from a plugin's helper, so the helper cannot see that the variable is set. The helper needs Claude Code 1.0.119 or newer. Before 2.1.248 a refused key may still send you to OAuth, so update if that happens.
 
 **Codex** starts `mcp-remote` (`plugins/prowl/codex.mcp.json`), because Codex cannot read a key from a file for a direct connection. Here `PROWL_MCP_TOKEN` comes first, then the two files. The launcher hands the key over in the `PROWL_MCP_AUTH` environment variable and passes only the placeholder `Authorization:${PROWL_MCP_AUTH}`.
 
