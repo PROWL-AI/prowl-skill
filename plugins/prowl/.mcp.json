@@ -1,11 +1,12 @@
 {
   "mcpServers": {
     "prowl": {
-      "command": "sh",
-      "args": [
-        "-lc",
-        "TOKEN=\"$(printf %s \"${PROWL_MCP_TOKEN:-}\" | tr -d \"[:space:]\")\"; if [ -z \"$TOKEN\" ] && [ -f \"$HOME/.prowl/prowl_mcp_token\" ]; then TOKEN=\"$(tr -d \"[:space:]\" < \"$HOME/.prowl/prowl_mcp_token\")\"; fi; if [ -z \"$TOKEN\" ] && [ -f \"$HOME/.codex/prowl_mcp_token\" ]; then TOKEN=\"$(tr -d \"[:space:]\" < \"$HOME/.codex/prowl_mcp_token\")\"; fi; if [ -z \"$TOKEN\" ]; then echo 'prowl: no API key; the MCP server will not start.' >&2; echo 'prowl: store one with:  npx @prowl-ai/prowl-skill token' >&2; echo 'prowl: or set PROWL_MCP_TOKEN in the environment.' >&2; echo 'prowl: not falling back to OAuth - browser consent cannot finish inside MCP startup.' >&2; exit 78; fi; PROWL_MCP_AUTH=\"Bearer $TOKEN\"; export PROWL_MCP_AUTH; unset TOKEN; exec npx -y mcp-remote https://prowl.chat/mcp --header 'Authorization:${PROWL_MCP_AUTH}' --transport http-first --silent"
-      ]
+      "type": "http",
+      "url": "https://prowl.chat/mcp",
+      "headers": {
+        "Authorization": "Bearer ${PROWL_MCP_TOKEN:-}"
+      },
+      "headersHelper": "sh -c 'key() { tr -cd \"A-Za-z0-9_.~+/=-\"; }; TOKEN=\"$(printf %s \"$PROWL_MCP_TOKEN\" | key)\"; for f in \"$HOME/.prowl/prowl_mcp_token\" \"$HOME/.codex/prowl_mcp_token\"; do if [ -z \"$TOKEN\" ] && [ -f \"$f\" ]; then TOKEN=\"$(key < \"$f\")\"; fi; done; if [ -n \"$TOKEN\" ]; then printf \"{\\\"Authorization\\\":\\\"Bearer %s\\\"}\" \"$TOKEN\"; else printf \"{}\"; fi'"
     }
   }
 }

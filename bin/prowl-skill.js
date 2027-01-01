@@ -286,18 +286,22 @@ function readStdin() {
 }
 
 /**
- * Where the running server would find a key — in `.mcp.json`'s own order.
+ * Where the running server would find a key, in the order the named client asks.
+ *
+ * Claude Code (`.mcp.json`): the two files, then the environment. Its helper cannot see
+ * the variable, so a file wins. Codex (`codex.mcp.json`): the environment, then the files.
  *
  * Returns a description of the source, never the key. Pure enough to fixture: it is
  * given the home directory and reads the environment it was started with.
  */
-function tokenSource(home, env) {
+function tokenSource(home, env, client) {
   const e = env || process.env;
-  if (e.PROWL_MCP_TOKEN) return 'present (PROWL_MCP_TOKEN)';
+  const inEnv = (e.PROWL_MCP_TOKEN || '').trim() ? 'present (PROWL_MCP_TOKEN)' : null;
+  if (client === 'codex' && inEnv) return inEnv;
   for (const p of [path.join(home, ...TOKEN_FILE), path.join(home, '.codex', 'prowl_mcp_token')]) {
     try { if (fs.existsSync(p) && fs.readFileSync(p, 'utf8').trim()) return `present (${p})`; } catch (err) { /* unreadable is absent */ }
   }
-  return null;
+  return inEnv;
 }
 
 function cmdStatus() {
@@ -305,11 +309,14 @@ function cmdStatus() {
   const rows = [];
   rows.push(['Claude Code', haveClaude() ? 'on PATH' : 'not found']);
 
-  // Ask the question `.mcp.json` actually asks, in its order: the env var, then this
-  // plugin's file, then Codex's. Reporting "absent" for a token the server would have
-  // found is worse than not reporting at all — it sends someone to re-issue a key
-  // that already works.
-  rows.push(['API key', tokenSource(home) || 'absent — run: npx @prowl-ai/prowl-skill token']);
+  // Ask the question each client's config actually asks, in its order. Reporting
+  // "absent" for a token the server would have found is worse than not reporting at
+  // all — it sends someone to re-issue a key that already works. Two different answers
+  // are printed as two rows: that is exactly when a stale file hides a good variable.
+  const claudeKey = tokenSource(home);
+  const codexKey = tokenSource(home, undefined, 'codex');
+  rows.push(['API key', claudeKey || 'absent. Run: npx @prowl-ai/prowl-skill token']);
+  if (codexKey !== claudeKey) rows.push(['API key, Codex', codexKey]);
 
   let settings = {};
   try { settings = JSON.parse(fs.readFileSync(path.join(home, '.claude', 'settings.json'), 'utf8')); } catch (e) { /* none */ }

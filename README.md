@@ -97,9 +97,13 @@ codex plugin marketplace add https://github.com/PROWL-AI/prowl-skill
 
 Then ensure `[plugins."prowl@prowl"] enabled = true` in `${CODEX_HOME:-$HOME/.codex}/config.toml` and restart.
 
-The bundled `.mcp.json` connects to `https://prowl.chat/mcp` via `mcp-remote`, reading the token from `PROWL_MCP_TOKEN` or `~/.prowl/prowl_mcp_token`. The token never appears in a process's arguments: the launcher hands it to `mcp-remote` in the `PROWL_MCP_AUTH` environment variable and passes only the placeholder `Authorization:${PROWL_MCP_AUTH}`, which `mcp-remote` expands itself — so `ps` and `pgrep -fl` show no key.
+**Claude Code** connects straight to `https://prowl.chat/mcp` (`plugins/prowl/.mcp.json`): no proxy, no `npx`, no Node process per session. A small `sh` helper reads the key from `~/.prowl/prowl_mcp_token`, then from `~/.codex/prowl_mcp_token`; with neither file the header takes `PROWL_MCP_TOKEN` from the environment. The files win because Claude Code hides variables with `TOKEN` in the name from a plugin's helper, so the helper cannot see that the variable is set. The helper needs Claude Code 1.0.119 or newer. Before 2.1.248 a refused key may still send you to OAuth, so update if that happens.
 
-With no key in either place the server **refuses to start** — it prints the two ways to supply one and exits `78` (`EX_CONFIG`). It deliberately does not fall through to `mcp-remote`'s OAuth: that opens a browser and waits on a `localhost` callback, and an MCP server started by an agent is killed long before the consent screen comes back, leaving the operator holding a redirect into a dead port.
+**Codex** starts `mcp-remote` (`plugins/prowl/codex.mcp.json`), because Codex cannot read a key from a file for a direct connection. Here `PROWL_MCP_TOKEN` comes first, then the two files. The launcher hands the key over in the `PROWL_MCP_AUTH` environment variable and passes only the placeholder `Authorization:${PROWL_MCP_AUTH}`.
+
+On both paths the key never appears in a process's arguments, so `ps` and `pgrep -fl` show no key.
+
+With no key anywhere the server **does not connect, and no browser opens**. Claude Code reports `401` with `OAuth fallback is disabled`; the Codex launcher prints the two ways to supply a key and exits `78` (`EX_CONFIG`). OAuth is refused on purpose: it waits on a `localhost` callback, and an MCP server started by an agent is gone long before the consent screen comes back.
 
 ### Manual MCP config (any client)
 

@@ -1,5 +1,31 @@
 # Changelog
 
+## v0.6.3 – 2027-01-01
+
+Package `@prowl-ai/prowl-skill` 0.6.3. The MCP plugin moves to 0.5.2, the CLI plugin stays at 0.3.0.
+
+### Fixed
+
+- **Prowl is ready about 2 seconds after a Claude Code session starts, not about 20.** The plugin used to start
+  `npx mcp-remote` beside every session, and that proxy spent 15 of its 19.5 seconds looking for an OAuth server
+  although the key was already there. Claude Code now connects straight to `https://prowl.chat/mcp`: no proxy, no
+  `npx`, no Node process per session. Measured on one Mac with Claude Code 2.1.358: the whole `claude mcp list`
+  takes 2.3 s, and the server itself answers `initialize` in 1.3 to 1.5 s.
+- **Codex starts in 5 to 6.6 seconds.** It still needs the proxy, because it cannot read a key from a file for a
+  direct connection. Its launcher moved to `plugins/prowl/codex.mcp.json`, skips the OAuth search (`--no-oauth`)
+  and pins `mcp-remote` to 0.21.x.
+
+### Changed
+
+- **In Claude Code a key file now wins over `PROWL_MCP_TOKEN`.** Claude Code hides variables with `TOKEN` in the
+  name from a plugin's helper, so the helper cannot see that the variable is set. The variable still works when there
+  is no file. If both are set and differ, `npx @prowl-ai/prowl-skill status` shows one row for each client. In Codex
+  the variable still comes first.
+- No key still means no connection and no browser window. Claude Code says `401` and `OAuth fallback is disabled`
+  instead of the launcher's own message.
+
+Update the plugin and start a new session. A running session keeps its old proxy until it ends.
+
 ## v0.6.2 – 2026-12-07
 
 Package `@prowl-ai/prowl-skill` 0.6.2 · plugins `prowl` 0.5.1, `prowl-cli` 0.3.0 (unchanged: no plugin file moved).

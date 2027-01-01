@@ -1,6 +1,7 @@
 'use strict';
 /**
- * The launcher in `plugins/prowl/.mcp.json`, executed — not read.
+ * Both ways in, executed — not read: Codex's launcher (`plugins/prowl/codex.mcp.json`)
+ * and, at the end, the key helper of Claude Code's direct connection (`.mcp.json`).
  *
  * The regression this suite exists for: with no API key the launcher used to hand an
  * empty `Authorization: Bearer` to `mcp-remote`, which the server rejects and which
@@ -34,9 +35,15 @@ const { spawnSync } = require('child_process');
 const { it, report } = require('./_harness');
 
 const ROOT = path.resolve(__dirname, '..');
-const CONFIG = path.join(ROOT, 'plugins', 'prowl', '.mcp.json');
+const PLUGIN = path.join(ROOT, 'plugins', 'prowl');
 
-const server = JSON.parse(fs.readFileSync(CONFIG, 'utf8')).mcpServers.prowl;
+const read = (...p) => JSON.parse(fs.readFileSync(path.join(PLUGIN, ...p), 'utf8'));
+
+const codexManifest = read('.codex-plugin', 'plugin.json');
+/** Codex's own launcher: a local process that forwards to the server. */
+const server = read(codexManifest.mcpServers).mcpServers.prowl;
+/** Claude Code's connection: no process at all, only a helper that finds the key. */
+const direct = read('.mcp.json').mcpServers.prowl;
 
 /** Exit code the launcher uses for "configured wrong" (EX_CONFIG, sysexits.h). */
 const EX_CONFIG = 78;
@@ -151,7 +158,7 @@ for (const [label, opts, expected] of SOURCES) {
   it(`starts mcp-remote with the key from ${label}`, () => {
     withLaunch(opts, (r) => {
       assert.ok(r.npxArgv, `npx never ran for ${label} (exit ${r.status}): ${r.stderr}`);
-      assert.ok(r.npxArgv.includes('mcp-remote'), `not mcp-remote: ${r.npxArgv}`);
+      assert.ok(r.npxArgv.some((x) => /^mcp-remote@\^\d/.test(x)), `not a pinned mcp-remote: ${r.npxArgv}`);
       assert.strictEqual(r.npxAuth, `Bearer ${expected}`, `PROWL_MCP_AUTH did not carry the key from ${label}`);
       assert.ok(r.npxArgv.includes(HEADER_ARG), `header placeholder missing: ${JSON.stringify(r.npxArgv)}`);
     });
@@ -192,6 +199,81 @@ it('still points at the hosted endpoint over http-first transport', () => {
     assert.ok(r.npxArgv.includes('https://prowl.chat/mcp'), JSON.stringify(r.npxArgv));
     assert.ok(r.npxArgv.includes('http-first'), JSON.stringify(r.npxArgv));
   });
+});
+
+it('does not ask about OAuth before the first answer', () => {
+  // Measured 2027-01-01: 19.5 s from start to `initialize`, 15 s of them spent looking
+  // for an OAuth server although the key was there. With the flag: 5 to 6.6 s.
+  withLaunch({ env: { PROWL_MCP_TOKEN: 'prowl_env' } }, (r) => {
+    assert.ok(r.npxArgv.includes('--no-oauth'), JSON.stringify(r.npxArgv));
+  });
+});
+
+// ------------------------------------------------- Claude Code: direct, with a helper
+
+/** Run the real helper the way Claude Code does: one shell line, its answer is JSON. */
+function helper(opts = {}) {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'prowl-helper-'));
+  try {
+    for (const [rel, body] of Object.entries(opts.files || {})) {
+      const target = path.join(home, rel);
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, body);
+    }
+    const r = spawnSync('/bin/sh', ['-c', direct.headersHelper], {
+      env: { HOME: home, PATH: '/usr/bin:/bin', ...(opts.env || {}) },
+      encoding: 'utf8',
+      timeout: 10000,
+    });
+    assert.strictEqual(r.status, 0, `the helper failed: ${r.stderr}`);
+    return JSON.parse(r.stdout);
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+}
+
+it('connects Claude Code straight to the endpoint, with no process in between', () => {
+  assert.strictEqual(direct.type, 'http');
+  assert.strictEqual(direct.url, 'https://prowl.chat/mcp');
+  assert.strictEqual(direct.command, undefined, 'a launcher is back: 20 s at every start');
+});
+
+it('always sends an Authorization header, so Claude Code never falls into OAuth', () => {
+  // With the header present and refused, Claude Code answers «OAuth fallback is
+  // disabled». Without it, a 401 opens the browser flow nobody can finish.
+  assert.strictEqual(direct.headers.Authorization, 'Bearer ${PROWL_MCP_TOKEN:-}');
+});
+
+for (const [label, rel, body, expected] of [
+  ['~/.prowl/prowl_mcp_token', '.prowl/prowl_mcp_token', 'prowl_plugin\n', 'prowl_plugin'],
+  ['~/.codex/prowl_mcp_token', '.codex/prowl_mcp_token', ' prowl_codex \r\n', 'prowl_codex'],
+]) {
+  it(`the helper finds the key in ${label}`, () => {
+    assert.deepStrictEqual(helper({ files: { [rel]: body } }), { Authorization: `Bearer ${expected}` });
+  });
+}
+
+it('the helper prefers the plugin file over the Codex file', () => {
+  const files = { '.prowl/prowl_mcp_token': 'prowl_plugin', '.codex/prowl_mcp_token': 'prowl_codex' };
+  assert.deepStrictEqual(helper({ files }), { Authorization: 'Bearer prowl_plugin' });
+});
+
+it('a variable the helper can see still comes first', () => {
+  // Claude Code 2.1.358 hides it (the name holds TOKEN); an older client does not.
+  const got = helper({ env: { PROWL_MCP_TOKEN: 'prowl_env' }, files: { '.prowl/prowl_mcp_token': 'prowl_plugin' } });
+  assert.deepStrictEqual(got, { Authorization: 'Bearer prowl_env' });
+});
+
+it('the helper says nothing when there is no key, so the variable keeps its turn', () => {
+  // An empty object leaves `headers` as it is. An empty `Bearer ` would overwrite it.
+  assert.deepStrictEqual(helper(), {});
+  assert.deepStrictEqual(helper({ files: { '.prowl/prowl_mcp_token': ' \n\t' } }), {});
+});
+
+it('the helper passes on nothing that could break out of the header', () => {
+  const got = helper({ files: { '.prowl/prowl_mcp_token': 'prowl_a"b\\c\nX-Other: 1' } });
+  assert.deepStrictEqual(Object.keys(got).filter((k) => k !== 'Authorization'), []);
+  assert.ok(!/["\\\n]/.test(got.Authorization || ''), JSON.stringify(got));
 });
 
 report('mcp launch');

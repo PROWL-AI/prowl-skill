@@ -124,7 +124,7 @@ const PLANTS = [
     // operator gets a browser window whose callback lands on a port that has already
     // died. Nothing about that is visible in a manifest diff, so it is planted here.
     name: 'the launcher starts an OAuth flow instead of refusing',
-    file: 'plugins/prowl/.mcp.json',
+    file: 'plugins/prowl/codex.mcp.json',
     apply: (t) => t.replace('exit 78; fi;', 'fi;'),
     expect: 'npx ran without a key',
   },
@@ -134,9 +134,31 @@ const PLANTS = [
     // Prowl keys left this machine that way. The header still works, so nothing but
     // the argv assertion notices.
     name: 'the launcher puts the key back into argv',
-    file: 'plugins/prowl/.mcp.json',
+    file: 'plugins/prowl/codex.mcp.json',
     apply: (t) => t.replace("--header 'Authorization:${PROWL_MCP_AUTH}'", '--header \\"Authorization: $PROWL_MCP_AUTH\\"'),
     expect: 'key in argv, visible to ps',
+  },
+  {
+    // The 20 seconds: a local proxy between Claude Code and the server at every start.
+    name: 'Claude Code goes back through a local proxy',
+    file: 'plugins/prowl/.mcp.json',
+    apply: (t) => t.replace('"type": "http",', '"type": "stdio", "command": "npx",'),
+    expect: 'straight to the endpoint',
+  },
+  {
+    // No static header means a 401 without credentials, and Claude Code answers that
+    // with the browser flow this plugin refuses.
+    name: 'Claude Code is left free to open a browser',
+    file: 'plugins/prowl/.mcp.json',
+    apply: (t) => t.replace('Bearer ${PROWL_MCP_TOKEN:-}', ''),
+    expect: 'never falls into OAuth',
+  },
+  {
+    // 15 of the 19.5 seconds of a start: looking for an OAuth server, key in hand.
+    name: 'the Codex launcher looks for an OAuth server again',
+    file: 'plugins/prowl/codex.mcp.json',
+    apply: (t) => t.replace(' --no-oauth', ''),
+    expect: 'does not ask about OAuth',
   },
   {
     // The version lives in seven places, and a release that tags one of them while
