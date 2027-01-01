@@ -2,10 +2,10 @@
 name: prowl
 description: Connects this agent to real-world market data through the Prowl MCP – one endpoint with 444 market data tools across 17 providers (search, ads, SEO, app stores, reviews, social, trends, finance), each call billed on its own from a USD wallet, plus prowl_analyze for a cross-checked report when one call is not enough. Use when a task needs real market data instead of guesses – SERP, keyword, backlink or AI-search data, ad creative or spend, app store listings and reviews, social or trend signals, stock quotes and market news, competitor pricing or funnels, or validating a product idea.
 license: MIT
-compatibility: Requires network access to prowl.chat and a Prowl API token; speaks MCP protocol 2025-06-18 over Streamable HTTP; the bundled MCP config runs `npx mcp-remote` (needs Node.js 18+).
+compatibility: Requires network access to prowl.chat and a Prowl API token; speaks MCP protocol 2025-06-18 over Streamable HTTP; Claude Code connects directly, Codex through `npx mcp-remote` (needs Node.js 18+).
 metadata:
   author: prowl.chat
-  version: "0.5.1"
+  version: "0.5.2"
 ---
 
 # Prowl – real-world market data for your agents
@@ -28,9 +28,9 @@ Prowl API keys (`prowl_...`) are billing-bearing — every metered call debits a
 2. Provide the key to this plugin via either:
    - environment variable `PROWL_MCP_TOKEN`, or
    - a token file at `~/.prowl/prowl_mcp_token` (`mkdir -p ~/.prowl && printf '%s' "prowl_YOUR_KEY" > ~/.prowl/prowl_mcp_token && chmod 600 ~/.prowl/prowl_mcp_token`).
-3. The bundled `.mcp.json` reads the token automatically and connects via `mcp-remote`.
+3. Nothing else to wire. Claude Code connects straight to `https://prowl.chat/mcp` and reads the file first, then the variable. Codex connects through `mcp-remote` and reads the variable first, then the file.
 
-Without a key the server does not start: it names both ways to supply one and exits `78`. That is deliberate — it will not fall through to OAuth, because browser consent cannot finish inside an MCP startup. If the agent reports the `prowl` server as failed, read its stderr: the remedy is in it.
+Without a key the `prowl` server is reported as failed: Claude Code shows `401` and says that OAuth fallback is disabled, Codex gets exit `78` and both ways to supply a key on stderr. That is deliberate: no browser opens, because consent cannot finish inside an MCP startup. `Invalid or revoked API key` means a key was found and refused. In Claude Code check `~/.prowl/prowl_mcp_token` first, because it wins over the variable.
 
 For manual per-client setup (Cursor `.cursor/mcp.json`, Claude Code `claude mcp add`, Codex `config.toml`, generic MCP), see the hosted playbook: [https://prowl.chat/mcp/install.md](https://prowl.chat/mcp/install.md).
 

@@ -90,6 +90,12 @@ it('the key is looked for where the MCP config actually looks', () => {
   const found = cli.tokenSource(HOME, {});
   assert.ok(found.includes(f), found);
   assert.ok(!found.includes('deadbeef'), 'the key itself was printed');
+
+  // Both are set: Claude Code takes the file, Codex the variable (`mcp_launch_test.js`).
+  const both = { PROWL_MCP_TOKEN: 'prowl_x' };
+  assert.ok(cli.tokenSource(HOME, both).includes(f), 'Claude Code reads the file first');
+  assert.ok(cli.tokenSource(HOME, both, 'codex').includes('PROWL_MCP_TOKEN'), 'Codex reads the variable first');
+  assert.strictEqual(cli.tokenSource(path.join(HOME, 'nobody'), { PROWL_MCP_TOKEN: '  ' }), null, 'blank is not a key');
 });
 
 it('an empty token file is not a token', () => {
